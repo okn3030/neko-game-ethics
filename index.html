@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ねこ ふえすぎ ストップゲーム（試作版4.4）</title>
+
+<style>
+:root {
+  --sky: #dff1f7;
+  --field: #bfe3a8;
+  --field-deep: #8cc56f;
+  --ink: #23331f;
+  --muted: #4f6249;
+  --van: #f2b319;
+  --van-deep: #b97f00;
+  --pink: #e8527c;
+  --green: #2f7d3b;
+  --paper: #fffdf6;
+  --font-display: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif;
+  --font-body: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", "Noto Sans JP", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--sky); color: var(--ink); font-family: var(--font-body); font-weight: 500; font-size: 16px; line-height: 1.7; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 18px 16px 0; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.6rem, 5vw, 2.6rem); line-height: 1.25; margin: 0; word-break: keep-all; }
+h1 .stop { color: var(--pink); }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; margin: 0; word-break: keep-all; }
+p { margin: 0; }
+button { font: inherit; color: var(--ink); }
+button:focus-visible { outline: 4px solid var(--pink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.screen { display: flex; flex-direction: column; gap: 14px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.small-btn { border: 2px solid var(--ink); background: #fff; border-radius: 12px; padding: 4px 12px; cursor: pointer; font-weight: 700; font-size: .9rem; }
+.rbadge { font-size: .75rem; font-weight: 900; background: #6a5acd; color: #fff; border-radius: 999px; padding: 1px 10px; }
+.story { background: var(--paper); border-radius: 18px; padding: 10px 16px; font-size: 1.1rem; font-weight: 700; box-shadow: 0 2px 0 rgba(35,51,31,.12); }
+.big-btn { border: none; border-radius: 22px; background: var(--van); padding: 16px 20px; font-family: var(--font-display); font-size: 1.6rem; cursor: pointer; box-shadow: 0 6px 0 var(--van-deep); }
+.big-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--van-deep); }
+.link-btn { background: none; border: none; text-decoration: underline; color: var(--muted); cursor: pointer; font-size: .85rem; align-self: center; }
+
+/* title */
+.hero { background: var(--field); border-radius: 26px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: inset 0 -10px 0 var(--field-deep); }
+.hero .cats3 { display: flex; gap: 6px; }
+.hero .cats3 svg { width: 72px; height: 63px; }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.step3 { word-break: keep-all; background: var(--paper); border-radius: 14px; padding: 8px; text-align: center; font-weight: 700; font-size: .95rem; line-height: 1.4; }
+.step3 b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; color: var(--pink); }
+
+/* level select */
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.lv { border: none; border-radius: 22px; padding: 14px 16px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 6px 0 rgba(35,51,31,.25); }
+.lv:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(35,51,31,.25); }
+.lv .name { font-family: var(--font-display); font-size: 1.7rem; line-height: 1.2; }
+.lv .sub { font-size: .85rem; font-weight: 700; opacity: .8; }
+.lv .desc { font-size: .92rem; line-height: 1.5; }
+.lv.easy { background: #cdeec0; } .lv.normal { background: #ffe39a; } .lv.hard { background: #ffc2d1; }
+
+/* quiz */
+.qcard { background: var(--paper); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; border: 4px solid #6a5acd; }
+.qhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.qhead .qtag { font-weight: 900; color: #6a5acd; }
+.qdots { display: flex; gap: 6px; }
+.qdots span { width: 12px; height: 12px; border-radius: 50%; background: rgba(35,51,31,.15); }
+.qdots span.on { background: #6a5acd; }
+.qtext { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.45; }
+.qimg { align-self: center; }
+.qimg svg { width: 110px; height: 96px; }
+.readnote { font-size: .82rem; color: var(--muted); }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.opt { border: 3px solid var(--ink); background: #fff; border-radius: 18px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 900; font-size: 1.05rem; line-height: 1.35; text-align: center; box-shadow: 0 4px 0 rgba(35,51,31,.3); min-height: 120px; justify-content: center; }
+.opt:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(35,51,31,.3); }
+.opt svg { width: 76px; height: 62px; }
+.opt.dk { background: #f1f1ec; }
+.opt .big { font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; }
+
+/* review */
+.rev { display: flex; flex-direction: column; gap: 10px; }
+.revrow { background: var(--paper); border-radius: 16px; padding: 10px 14px; display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; }
+.revrow .mark { font-family: var(--font-display); font-size: 2rem; line-height: 1; text-align: center; }
+.revrow .mark.ok { color: var(--green); } .revrow .mark.ng { color: var(--van-deep); }
+.revrow .q { font-weight: 900; }
+.revrow .a { color: var(--pink); font-weight: 900; }
+.revrow .why { font-size: .92rem; color: var(--muted); }
+.scorebox { background: #ece9ff; border-radius: 16px; padding: 10px 14px; font-weight: 900; text-align: center; font-size: 1.1rem; }
+.scorebox b { font-family: var(--font-display); font-weight: 400; font-size: 1.8rem; color: #6a5acd; }
+
+/* staff-facing */
+.staff { background: #fff; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; border: 3px solid #6a5acd; font-size: .95rem; }
+.staff h2 { font-family: var(--font-body); font-weight: 900; font-size: 1.15rem; }
+.staff .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.staff .btn { border: 2px solid var(--ink); background: #fff; border-radius: 12px; padding: 8px 14px; cursor: pointer; font-weight: 700; }
+.staff .btn.main { background: #6a5acd; color: #fff; border-color: #6a5acd; }
+.staff .btn.warn { border-color: #b03a3a; color: #b03a3a; }
+.staff .note { font-size: .85rem; color: var(--muted); }
+.staff input[type=text], .staff input[type=password] { font: inherit; padding: 6px 10px; border: 2px solid var(--muted); border-radius: 10px; width: 10em; }
+.staff textarea { width: 100%; height: 160px; font-family: ui-monospace, monospace; font-size: .75rem; }
+.ages { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.toggle { display: inline-flex; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; }
+.toggle button { border: none; background: #fff; padding: 6px 14px; cursor: pointer; font-weight: 700; }
+.toggle button.on { background: #6a5acd; color: #fff; }
+.msg { font-weight: 700; color: #6a5acd; }
+
+/* status */
+.timeline { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; align-items: end; }
+.tick { height: 10px; border-radius: 4px; background: rgba(35,51,31,.14); }
+.tick.done { background: var(--field-deep); }
+.tick.now { height: 18px; background: var(--van); }
+.status { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.status .month { font-family: var(--font-display); font-size: 1.25rem; }
+.status .count { font-family: var(--font-display); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.status .count b { font-size: 2.2rem; color: var(--pink); font-weight: 400; }
+.lvbadge { font-size: .8rem; font-weight: 900; border-radius: 999px; padding: 1px 10px; background: #fff; }
+.seat { width: 30px; height: 30px; border-radius: 50%; border: 3px dashed var(--van-deep); background: #fff; display: grid; place-items: center; font-size: .8rem; }
+.seat.on { border-style: solid; background: var(--van); }
+
+.legendrow { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .82rem; color: var(--muted); align-items: center; }
+.legendrow .lg { display: inline-flex; align-items: center; gap: 4px; }
+.legendrow svg { width: 22px; height: 16px; }
+.legendrow .badge { position: static; width: 20px; height: 20px; font-size: .75rem; border-width: 0; }
+.legendrow .box { width: 20px; height: 16px; border-radius: 5px; border: 3px solid var(--van); background: #fff; box-shadow: 0 2px 0 var(--van-deep); }
+
+.field { background: var(--field); border-radius: 26px; padding: 16px; min-height: 220px; position: relative; box-shadow: inset 0 -10px 0 var(--field-deep); }
+.cats { display: flex; flex-wrap: wrap; gap: 14px 8px; }
+.cat { width: 92px; border: 3px solid transparent; border-radius: 16px; background: rgba(255,253,246,.55); padding: 4px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; position: relative; }
+.cat svg { width: 64px; height: 56px; display: block; }
+.cat .lab { font-size: .8rem; line-height: 1.3; text-align: center; font-weight: 700; }
+.cat:disabled { cursor: default; opacity: .55; }
+.cat.can { background: #fff; border-color: var(--van); box-shadow: 0 4px 0 var(--van-deep); }
+.cat.can.urgent { border-color: var(--pink); box-shadow: 0 4px 0 #b03a5c; }
+.cat.done { background: #d6eccd; }
+.cat.done:disabled { opacity: .9; }
+.cat[aria-pressed="true"] { border-color: var(--van-deep); background: #ffe08a; transform: translateY(3px); box-shadow: 0 1px 0 var(--van-deep); }
+.cat[aria-pressed="true"]::after { content: "えらんだ"; position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--van); border: 2px solid var(--van-deep); border-radius: 999px; font-size: .7rem; font-weight: 900; padding: 0 6px; }
+.badge { position: absolute; top: -8px; right: -6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: .9rem; line-height: 1; color: #fff; border: 2px solid #fff; }
+.b-baby { background: var(--pink); }
+.b-soon { background: var(--pink); animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 50% { transform: scale(1.18); } }
+.cat.kitten svg { transform: scale(.7); transform-origin: 50% 80%; }
+.cat.new { animation: pop .5s ease-out; }
+.cat.escaped { animation: shake .5s ease-in-out; }
+@keyframes pop { from { transform: scale(.3); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .cat.new, .cat.escaped, .b-soon { animation: none; } }
+.more { align-self: center; font-family: var(--font-display); font-size: 1.3rem; padding: 0 10px; }
+
+/* sticky action bar */
+.bar { position: sticky; bottom: 0; z-index: 5; background: linear-gradient(to bottom, rgba(223,241,247,0), var(--sky) 14px); padding: 18px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.chip { border-radius: 999px; padding: 2px 12px; font-weight: 900; font-size: .95rem; background: #fff; box-shadow: 0 2px 0 rgba(35,51,31,.15); }
+.chip.born { background: #ffd6e1; color: #a32550; }
+.chip.preg { background: #fff0f4; color: #a32550; }
+.chip.fixed { background: #d6eccd; color: #1f5a28; }
+.chip.esc { background: #ffe9c2; color: #7a4d00; }
+.chip.arrive { background: #e4e0ff; color: #3d3196; }
+.tip { display: flex; align-items: center; gap: 8px; justify-content: center; }
+.tip svg { width: 40px; height: 35px; flex: 0 0 auto; }
+.tip span { background: #fff3c4; border-radius: 14px; padding: 4px 12px; font-weight: 900; font-size: 1rem; position: relative; }
+.capline { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 900; font-size: 1.05rem; flex-wrap: wrap; }
+.capline .seats { display: flex; gap: 6px; }
+.capline .off { color: var(--muted); font-weight: 700; }
+.barrow { display: flex; gap: 8px; align-items: stretch; }
+.barrow .small-btn { flex: 0 0 auto; }
+.van-btn { flex: 1; border: none; border-radius: 20px; background: var(--van); padding: 12px 18px; font-family: var(--font-display); font-size: 1.3rem; cursor: pointer; box-shadow: 0 6px 0 var(--van-deep); display: flex; align-items: center; justify-content: center; gap: 12px; }
+.van-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--van-deep); }
+.van-btn svg { width: 64px; height: 36px; flex: 0 0 auto; }
+
+/* end */
+.end { background: var(--paper); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; border: 4px solid var(--van); }
+.stars { font-size: 2.6rem; line-height: 1; letter-spacing: 4px; color: var(--van); }
+.stars .off { color: rgba(35,51,31,.15); }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; align-items: center; }
+.bar-row .name { font-size: .95rem; line-height: 1.35; font-weight: 700; }
+.bar-track { background: var(--sky); border-radius: 10px; height: 34px; position: relative; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 10px; min-width: 6px; }
+.bar-num { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-family: var(--font-display); font-size: 1.25rem; font-variant-numeric: tabular-nums; padding: 0 8px; white-space: nowrap; }
+.bar-row.you .bar-fill { background: #3f9a4c; } .bar-row.mom .bar-fill { background: var(--van); } .bar-row.none .bar-fill { background: var(--pink); }
+@media (prefers-reduced-motion: no-preference) { .bar-fill { transition: width .9s ease-out; } }
+.endmsg { font-weight: 900; font-size: 1.1rem; }
+.tree { display: flex; flex-direction: column; gap: 6px; }
+.gen { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; align-items: center; }
+.gen .glabel { font-weight: 900; font-size: .9rem; line-height: 1.3; }
+.gen .gcats { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.dot { width: 16px; height: 16px; border-radius: 50% 50% 45% 45%; position: relative; display: inline-block; }
+.dot::before, .dot::after { content: ""; position: absolute; top: -4px; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 6px solid currentColor; }
+.dot::before { left: 0; } .dot::after { right: 0; }
+.dot.fixed { outline: 2px solid var(--green); outline-offset: 1px; }
+.gcount { font-size: .85rem; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.talk { background: var(--sky); border-radius: 14px; padding: 10px 14px; font-weight: 700; }
+.endbtns { display: flex; flex-wrap: wrap; gap: 10px; }
+.again { border: 3px solid var(--ink); background: #fff; border-radius: 14px; padding: 8px 16px; cursor: pointer; font-weight: 900; }
+.again.main { background: var(--van); }
+.again.finish { background: #6a5acd; color: #fff; border-color: #4b3fb0; }
+
+/* coins, meter, banner, coach */
+.coin { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
+.cost { display: flex; gap: 1px; justify-content: center; margin-top: 2px; }
+.cat .cost svg, .cat.kitten .cost svg { width: 11px; height: 11px; transform: none; }
+.cat.poor { background: #fff; border: 3px dashed #d9b75a; opacity: 1; }
+.cat.poor .cost { filter: grayscale(1) opacity(.6); }
+.wallet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.wallet .coins { display: flex; gap: 3px; flex-wrap: wrap; max-width: 260px; }
+.wallet .coins svg { width: 22px; height: 22px; }
+.wallet .coins svg.used { opacity: .25; }
+.wallet .num { font-family: var(--font-display); font-size: 1.3rem; }
+.flow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; font-weight: 900; font-size: 1.1rem; }
+.flow .fin { background: #d6eccd; color: #1f5a28; border-radius: 999px; padding: 2px 12px; }
+.flow .fout { background: #ffd6e1; color: #a32550; border-radius: 999px; padding: 2px 12px; }
+.foodnote { font-size: .85rem; font-weight: 900; color: #a32550; background: #ffd6e1; border-radius: 999px; padding: 0 8px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fact { background: var(--sky); border-radius: 12px; padding: 4px 10px; font-size: .9rem; font-weight: 700; }
+.fact b { font-family: var(--font-display); font-weight: 400; font-size: 1.15rem; }
+.meter { display: flex; flex-direction: column; gap: 2px; }
+.meter .strip { position: relative; display: flex; height: 18px; border-radius: 9px; overflow: hidden; }
+.meter .z { display: grid; place-items: center; font-size: .7rem; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; }
+.meter .z3 { background: #3f9a4c; } .meter .z2 { background: #e0a91a; } .meter .z1 { background: #e8527c; }
+.meter .mark { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; background: var(--ink); border-radius: 3px; border: 2px solid #fff; }
+.meter .goal { font-size: .85rem; font-weight: 900; }
+.banner { position: fixed; inset: 0; display: grid; place-items: center; z-index: 15; background: rgba(35,51,31,.25); padding: 16px; }
+.banner .bbox { background: var(--paper); border: 5px solid var(--van); border-radius: 26px; padding: 18px 24px; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; animation: pop .35s ease-out; max-width: 420px; }
+.banner .bt { font-family: var(--font-display); font-size: 1.3rem; }
+.banner .bm { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.3; }
+.banner .bm b { color: var(--pink); font-weight: 400; }
+.banner svg.vanbig { width: 110px; height: 62px; background: var(--van); border-radius: 14px; padding: 4px 8px; }
+.banner .tapnote { font-size: .8rem; color: var(--muted); }
+.coach { outline: 5px solid #6a5acd !important; outline-offset: 3px; animation: coachpulse 1s ease-in-out infinite; }
+@keyframes coachpulse { 50% { outline-color: #b7adff; } }
+.tip.coachtip span { background: #ece9ff; border: 2px solid #6a5acd; }
+@media (prefers-reduced-motion: reduce) { .coach, .banner .bbox { animation: none; } }
+
+/* modal */
+.modal { position: fixed; inset: 0; background: rgba(35,51,31,.45); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.modal .box { background: var(--paper); border-radius: 20px; padding: 18px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.modal .box .again { width: 100%; }
+
+details.adult { background: #ffffffcc; border-radius: 16px; padding: 10px 16px; font-size: .9rem; color: var(--muted); margin-bottom: 24px; }
+details.adult summary { cursor: pointer; font-weight: 900; color: var(--ink); }
+details.adult h3 { margin: 10px 0 4px; font-size: 1rem; color: var(--ink); }
+details.adult ul { margin: 0; padding-left: 1.2em; }
+.ver { font-size: .8rem; color: var(--muted); text-align: right; margin-top: 8px; }
+@media (max-width: 480px) {
+  .cat { width: 78px; } .cat svg { width: 54px; height: 48px; }
+  .van-btn { font-size: 1.15rem; padding: 10px 14px; } .van-btn svg { display: none; }
+  .qtext { font-size: 1.25rem; } .opts { grid-template-columns: 1fr 1fr; } .opt { min-height: 104px; font-size: .95rem; }
+  .bar-row { grid-template-columns: 1fr; gap: 2px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="van" viewBox="0 0 64 36">
+      <rect x="2" y="6" width="40" height="22" rx="4" fill="#fff"/>
+      <path d="M42 12h10l8 8v8H42z" fill="#fff"/>
+      <rect x="46" y="14" width="7" height="6" rx="1" fill="#9fd3e6"/>
+      <rect x="18" y="11" width="10" height="3" fill="#e8527c"/>
+      <rect x="21.5" y="7.5" width="3" height="10" fill="#e8527c"/>
+      <circle cx="14" cy="29" r="5" fill="#23331f"/><circle cx="50" cy="29" r="5" fill="#23331f"/>
+    </symbol>
+    <symbol id="ribbon" viewBox="0 0 22 16">
+      <path d="M11 8 L2 1.5 Q-0.5 8 2 14.5 Z" fill="#e8527c" stroke="#23331f" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M11 8 L20 1.5 Q22.5 8 20 14.5 Z" fill="#e8527c" stroke="#23331f" stroke-width="1.2" stroke-linejoin="round"/>
+      <circle cx="11" cy="8" r="3.2" fill="#f7a1b8" stroke="#23331f" stroke-width="1.2"/>
+    </symbol>
+    <symbol id="petal" viewBox="0 0 20 20">
+      <path d="M10 18.5 C2.5 13.5 2.5 6 6.3 2.2 L10 6.2 L13.7 2.2 C17.5 6 17.5 13.5 10 18.5 Z" fill="#f7a1b8" stroke="#c2456a" stroke-width="1.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="coin" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="8.6" fill="#f7c948" stroke="#b97f00" stroke-width="1.6"/>
+      <circle cx="10" cy="10" r="5.2" fill="none" stroke="#b97f00" stroke-width="1.2"/>
+    </symbol>
+    <symbol id="tie" viewBox="0 0 22 16">
+      <path d="M11 8 L3 3 V13 Z" fill="#3b7dd8" stroke="#23331f" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M11 8 L19 3 V13 Z" fill="#3b7dd8" stroke="#23331f" stroke-width="1.2" stroke-linejoin="round"/>
+      <circle cx="11" cy="8" r="2.6" fill="#8fb8f0" stroke="#23331f" stroke-width="1.2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <h1>ねこ ふえすぎ <span class="stop">ストップ</span>ゲーム</h1>
+    <span class="row" style="display:flex;gap:8px;align-items:center">
+      <span class="rbadge" id="rbadge" hidden>けんきゅう モード</span>
+      <button class="small-btn" id="menu-top" type="button" hidden>はじめから</button>
+    </span>
+  </header>
+
+  <!-- title -->
+  <section class="screen" id="s-title">
+    <div class="hero">
+      <div class="cats3" id="hero-cats"></div>
+      <div class="steps3">
+        <div class="step3"><b>1</b>しゅじゅつカー が くる</div>
+        <div class="step3"><b>2</b>ねこを えらぶ</div>
+        <div class="step3"><b>3</b>2ねんで なんびき？</div>
+      </div>
+    </div>
+    <button class="big-btn" id="start" type="button">スタート</button>
+    <button class="link-btn" id="to-staff" type="button">スタッフよう</button>
+  </section>
+
+  <!-- consent (staff-facing, research mode only) -->
+  <section class="screen" id="s-consent" hidden>
+    <div class="staff">
+      <h2>はじめる前に（スタッフの方へ）</h2>
+      <p>研究への参加の同意を，同意書でいただきましたか？（18歳未満の方は，保護者の同意と本人の意思）</p>
+      <div class="row">
+        <button class="btn main" id="consent-yes" type="button">同意あり（クイズと記録あり）</button>
+        <button class="btn" id="consent-no" type="button">同意なし（ゲームのみ）</button>
+      </div>
+      <div id="age-box" hidden>
+        <p>同意書の参加番号を入れてください．</p>
+        <div class="row"><input type="text" inputmode="numeric" id="pid" maxlength="8" autocomplete="off" placeholder="例：12"></div>
+        <p class="msg" id="pid-msg"></p>
+        <p>遊ぶ人の年齢区分を選んでください（選ぶと，遊ぶ前のクイズが始まります）．</p>
+        <div class="ages" id="ages"></div>
+      </div>
+      <button class="link-btn" id="consent-back" type="button">さいしょの画面にもどる</button>
+    </div>
+  </section>
+
+  <!-- played before? -->
+  <section class="screen" id="s-prev" hidden>
+    <div class="qcard">
+      <div class="qhead"><span class="qtag">はじめの しつもん</span></div>
+      <p class="qtext">この ゲームで まえに あそんだ ことが ある？</p>
+      <div class="opts" id="prev-opts"></div>
+      <p class="readnote">おとなの ひとが よんで あげてね．</p>
+    </div>
+  </section>
+
+  <!-- quiz -->
+  <section class="screen" id="s-quiz" hidden>
+    <div class="qcard">
+      <div class="qhead"><span class="qtag" id="qtag"></span><span class="qdots" id="qdots"></span></div>
+      <p class="qtext" id="qtext"></p>
+      <div class="qimg" id="qimg"></div>
+      <div class="opts" id="opts"></div>
+      <p class="readnote">おとなの ひとが よんで あげてね．</p>
+    </div>
+  </section>
+
+  <!-- fun -->
+  <section class="screen" id="s-fun" hidden>
+    <div class="qcard">
+      <div class="qhead"><span class="qtag">さいごの しつもん</span></div>
+      <p class="qtext">あそんで たのしかった？</p>
+      <div class="opts" id="fun-opts"></div>
+      <p class="readnote">おとなの ひとが よんで あげてね．</p>
+    </div>
+  </section>
+
+  <!-- review -->
+  <section class="screen" id="s-review" hidden>
+    <h2>こたえあわせ</h2>
+    <div class="scorebox" id="scorebox"></div>
+    <div class="rev" id="rev"></div>
+    <button class="big-btn" id="review-done" type="button">おしまい</button>
+  </section>
+
+  <!-- level select -->
+  <section class="screen" id="s-select" hidden>
+    <h2>むずかしさを えらんでね</h2>
+    <div class="levels">
+      <button class="lv easy" type="button" data-level="easy"><span class="sub">しょうがく 1・2ねんせい</span><span class="name">かんたん</span><span class="desc">まいかい 2ひき えらべるよ（おかね なし）</span></button>
+      <button class="lv normal" type="button" data-level="normal"><span class="sub">しょうがく 3ねんせい いじょう・おとな</span><span class="name">ふつう</span><span class="desc">おさいふの おかねで しゅじゅつ．ねこが ふえると ごはん代も ふえるよ</span></button>
+      <button class="lv hard" type="button" data-level="hard"><span class="sub">チャレンジ</span><span class="name">むずかしい</span><span class="desc">おかね あり．よその ねこが おおくて，めじるしも でないよ</span></button>
+    </div>
+  </section>
+
+  <!-- game -->
+  <section class="screen" id="s-game" hidden style="gap:12px">
+    <p class="story" id="story"></p>
+    <div class="status">
+      <span class="month" id="month"></span>
+      <span class="lvbadge" id="lvbadge"></span>
+      <span class="count">ねこ <b id="count">0</b> ひき</span>
+    </div>
+    <div class="timeline" id="timeline" aria-hidden="true"></div>
+    <div class="meter" id="meter"></div>
+
+    <section class="end" id="end" hidden>
+      <div class="stars" id="stars" aria-hidden="true"></div>
+      <h2 id="end-title"></h2>
+      <div class="bars" id="bars"></div>
+      <div class="facts" id="facts"></div>
+      <p class="endmsg" id="end-msg"></p>
+      <h2>ハナの かぞくの き</h2>
+      <div class="tree" id="tree"></div>
+      <div class="talk">おうちの ひとと はなしてみよう：どうして おんなのこの ねこを，はやめに しゅじゅつ すると いいのかな？</div>
+      <div class="endbtns">
+        <button class="again main" id="again" type="button">もういちど</button>
+        <button class="again" id="tolevel" type="button">むずかしさを えらぶ</button>
+        <button class="again finish" id="finish" type="button">おわる</button>
+      </div>
+    </section>
+
+    <div class="legendrow" id="legendrow"></div>
+    <main class="field" aria-label="ねこの ひろば">
+      <div class="cats" id="cats"></div>
+    </main>
+    <div class="bar" id="bar">
+      <div class="chips" id="chips" aria-live="polite"></div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="capline" id="capline"></div>
+      <div class="barrow">
+        <button class="small-btn" id="menu-bar" type="button">はじめから</button>
+        <button class="van-btn" id="next" type="button"><svg aria-hidden="true"><use href="#van"/></svg><span id="next-label">つぎへ</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- staff panel -->
+  <section class="screen" id="s-staff" hidden>
+    <div class="staff" id="pin-box">
+      <h2>スタッフ用の画面</h2>
+      <p>暗証番号を入れてください．</p>
+      <div class="row"><input type="password" inputmode="numeric" id="pin" autocomplete="off"><button class="btn main" id="pin-ok" type="button">ひらく</button></div>
+      <p class="note">ヒント：ねこの日（4けた）</p>
+      <p class="msg" id="pin-msg"></p>
+      <button class="link-btn" id="staff-back1" type="button">さいしょの画面にもどる</button>
+    </div>
+    <div class="staff" id="staff-box" hidden>
+      <h2>スタッフ用の画面</h2>
+      <div class="row"><strong>研究モード</strong><span class="toggle"><button type="button" id="rm-off">オフ（ゲームのみ）</button><button type="button" id="rm-on">オン（同意確認・クイズ・記録）</button></span></div>
+      <div class="row"><strong>妊娠中の猫の手術</strong><span class="toggle"><button type="button" id="pg-off">選べない</button><button type="button" id="pg-on">選べる（確認つき）</button></span></div>
+      <p class="note">「選べる」にすると，おなかに赤ちゃんがいる猫も手術でき，選ぶときに「あかちゃんは うまれないよ．しゅじゅつ する？」と確認が出ます．小さな子のときは「選べない」をおすすめします．</p>
+      <div class="row"><strong>端末の名前</strong><input type="text" id="device" maxlength="16" placeholder="例：iPad1"><button class="btn" id="device-save" type="button">保存</button></div>
+      <p id="rec-count"></p>
+      <div class="row"><strong>参加番号で記録を消す</strong><input type="text" inputmode="numeric" id="del-pid" maxlength="8" autocomplete="off"><button class="btn warn" id="del-pid-btn" type="button">消す</button></div>
+      <p class="note">途中でやめた方や，参加を取りやめた方の記録を消すときに使います．</p>
+      <p class="note" id="storage-note"></p>
+      <div class="row">
+        <button class="btn main" id="copy-csv" type="button">記録をコピー（CSV）</button>
+        <button class="btn" id="dl-csv" type="button">記録をダウンロード</button>
+        <button class="btn" id="show-csv" type="button">記録を表示</button>
+      </div>
+      <textarea id="csv-area" readonly hidden></textarea>
+      <div class="row">
+        <button class="btn warn" id="clear" type="button">記録をすべて消す</button>
+        <span class="msg" id="staff-msg"></span>
+      </div>
+      <p class="note">記録はこの端末のブラウザの中だけに保存されます．イベントの最後に「記録をコピー」でメモ帳やメールに貼り付けて保存してから，必要に応じて消してください．ブラウザの履歴やWebサイトのデータを消すと，記録も消えます．</p>
+      <button class="link-btn" id="staff-back2" type="button">さいしょの画面にもどる</button>
+    </div>
+  </section>
+
+  <details class="adult">
+    <summary>おとなの方へ（ゲームの前提・使い方）</summary>
+    <h3>このゲームの前提</h3>
+    <ul>
+      <li>2か月を1ターンとして，2年間（12ターン）進めます．最初の猫は，おなかに赤ちゃんがいる外猫「ハナ」です．</li>
+      <li>毎ターン「しゅじゅつカー」（モバイルスペイの車のイメージ）が来て，手術する猫を選べます（来ない回もあります）．手術は生後4か月からです．実際の手術の時期は獣医師と相談してください．</li>
+      <li>「かんたん」はお金なしで，毎回2匹まで選べます（小学1・2年生向け）．</li>
+      <li>「ふつう」「むずかしい」は，外の猫たちの世話をしている人の「おさいふ」から手術代を払います．2か月ごとにおさいふにコインが6枚入り，猫のごはん代（猫4匹ごとに1枚）が引かれ，残りで手術代を払います．使わなかったお金は貯金として持ち越せます．つかまえられなかった猫の手術代はかかりません．生活費の中から猫にかけられるお金には限りがあり，猫が増えるほどごはん代がかさんで手術に回せるお金が減る，という悪循環（多頭飼育問題で見られる経済的な困窮）を表しています．大人や高齢の方にもそのまま使えます．</li>
+      <li>手術代は，女の子4枚，男の子3枚，おなかに赤ちゃんがいる女の子5枚です．実際の料金の例（岐阜の動物病院の料金表：TNR猫はメス8,800円・オス7,700円，飼い猫はメス14,300円・オス11,000円，妊娠中は追加1,100〜2,200円）を参考に，男女の差は飼い猫の料金に近い比にしています．</li>
+      <li>オスの方が手術代が安いため，オスだけ手術することがよくあります．このゲームでは，外にはほかのオスの猫もいる前提で，女の子の猫はオスの手術とは関係なく妊娠します．そのため，結果の「おとこのこだけ しゅじゅつ」は「だれも しゅじゅつ しない」と同じ数になります．</li>
+      <li>おなかに赤ちゃんがいる猫の手術は，スタッフ用の画面で「選べる」にしたときだけできます（最初は「選べない」）．選ぶときに確認が出ます．実際には妊娠中でも手術することがありますが，子どもにとって難しい判断になるため，場に合わせて切り替えられるようにしています．</li>
+      <li>女の子の猫は，生後6か月をすぎると妊娠するようにしています．<strong>実際には，早い子は生後4か月ごろから妊娠することがあります．</strong>「むずかしい」では，一部の女の子が生後4か月で妊娠します（目印は出ません）．妊娠期間は約2か月です．</li>
+      <li>1回に生まれるのは4匹（女の子2匹，男の子2匹）に固定しています．実際には3〜6匹が多いです．出産のあとはまた妊娠でき，このゲームでは4か月ごとに出産します．</li>
+      <li>途中で，ほかの場所から猫がやってきます（迷い猫，捨てられた猫，近所で手術をしていない猫などのイメージです）．一部の猫を手術しても，地域全体で続けないと数が減りにくいことを表しています．</li>
+      <li>「ふつう」「むずかしい」では，選んだ猫をつかまえられないことがあります（成功する確率は「ふつう」85％，「むずかしい」75％）．「むずかしい」は，よその猫が多く，一部の女の子が生後4か月で妊娠します．</li>
+      <li>手術した猫は，耳の先を桜の花びらの形にしています（さくら耳）．飼い主のいない猫を捕まえて手術し，元の場所に戻す活動（TNR）で，手術ずみの印として行われているものです．手術の麻酔中に行います．このゲームでは，オスは右耳，メスは左耳（猫から見て）にしています（地域や団体によって違うことがあります）．</li>
+      <li>病気や事故，寿命で数が減ることは入れていません．増える速さを体験してもらうための単純化です．</li>
+      <li>最後に比べる条件（「ハナだけ しゅじゅつ」「おとこのこだけ しゅじゅつ」「だれも しゅじゅつ しない」）は，同じ猫がやってくる前提で計算しています．★の目標（★3つ・★2つの数）は，その回のコインの来かたで，女の子を優先して手術した場合の数をもとに決めています．</li>
+      <li>環境省の試算（オスメス2匹の猫が，2年後に80匹以上，3年後に2,000匹以上）とは前提が違います．どちらも「手術をしないと短い間に大きく増える」ことを示す計算です．</li>
+    </ul>
+    <h3>譲渡会での使い方の例</h3>
+    <ul>
+      <li>1回5分ほどです．年齢に合わせて，スタッフがむずかしさを選びます（小学1・2年生は「かんたん」，3年生以上や大人・高齢の方は「ふつう」から）．文字はスタッフや保護者が読み上げてください．</li>
+      <li>その人の最初の1回は，最初の4ターンだけ，紫の枠と吹き出しで操作を案内します．</li>
+      <li>1回目で増えてしまっても大丈夫です．2回目に挑戦すると，「女の子を早めに手術する」ことに自分で気づけます．</li>
+      <li>次の子に交代するときは，「はじめから」→「つぎの ひとへ」を押します．</li>
+    </ul>
+    <h3>研究モード（スタッフ用）</h3>
+    <ul>
+      <li>最初の画面の「スタッフよう」から切り替えます．オンにすると，スタートの後に同意の確認（18歳未満の方は保護者の同意と本人の意思），参加番号と年齢区分の入力，「まえに あそんだ ことが ある？」，遊ぶ前のクイズ（5問）が入り，「おわる」を押すと遊んだ後のクイズ，「たのしかった？」，答え合わせが出ます．</li>
+      <li>記録するのは，参加番号，年齢区分，以前に遊んだことがあるか，クイズの回答，「たのしかった？」の回答，選んだむずかしさ，妊娠中の手術の設定，毎ターンのコインと選んだ猫の性別・月齢，2年後の数です．名前など個人を特定する情報は記録しません．参加番号は同意書とだけ対応します．</li>
+      <li>同意がない場合は「同意なし（ゲームのみ）」を選ぶと，クイズも記録もなしで遊べます．</li>
+    </ul>
+    <p class="ver">試作版4.4（2026年12月22日・研究モードを倫理審査の申請内容に合わせて変更・おさいふ方式・オフライン用）</p>
+  </details>
+</div>
+
+<div class="banner" id="banner" hidden><div class="bbox" id="bbox"></div></div>
+
+<div class="modal" id="pregask" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-label="かくにん">
+    <h2>おなかに あかちゃんが いるよ</h2>
+    <p style="font-weight:700">しゅじゅつ すると，おなかの あかちゃんは うまれないよ．しゅじゅつ する？</p>
+    <button class="again main" id="pg-yes" type="button">しゅじゅつ する</button>
+    <button class="again" id="pg-no" type="button">やめる</button>
+  </div>
+</div>
+
+<div class="modal" id="menu" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-label="メニュー">
+    <h2>メニュー</h2>
+    <button class="again" id="m-level" type="button">むずかしさを えらびなおす</button>
+    <button class="again" id="m-next" type="button">つぎの ひとへ（さいしょの がめん）</button>
+    <button class="again main" id="m-close" type="button">ゲームに もどる</button>
+  </div>
+</div>
+
+<script>
+/* ===== game logic v5 (no DOM) =====
+   easy: no money, up to `cap` surgeries per visit of the car
+   normal/hard: wallet. Each turn: income in, cat food out (by number of cats), the rest pays for surgery; savings carry over */
+const TURNS = 12;
+const LEVELS = {
+  easy: {
+    label: "かんたん", money: false, cap: 2, catchP: 1, rest: 0, showUrgent: true, earlyFirstKitten: false,
+    arrivals: { 3: [{ sex: "F", age: 4 }], 6: [{ sex: "F", age: 6 }], 9: [{ sex: "F", age: 4 }] }
+  },
+  normal: {
+    label: "ふつう", money: true, income: 6, foodPer: 4, costF: 4, costM: 3, costP: 5, catchP: 0.85, rest: 1, showUrgent: true, earlyFirstKitten: false,
+    arrivals: {
+      3: [{ sex: "F", age: 10, pregnant: true }],
+      6: [{ sex: "F", age: 2 }, { sex: "M", age: 2 }],
+      9: [{ sex: "F", age: 8 }]
+    }
+  },
+  hard: {
+    label: "むずかしい", money: true, income: 6, foodPer: 4, costF: 4, costM: 3, costP: 5, catchP: 0.75, rest: 1, showUrgent: false, earlyFirstKitten: true,
+    arrivals: {
+      2: [{ sex: "F", age: 10, pregnant: true }],
+      5: [{ sex: "F", age: 2, early: true }, { sex: "M", age: 2 }],
+      8: [{ sex: "F", age: 12, pregnant: true }]
+    }
+  }
+};
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function canFix(c, allowPreg) { return !c.fixed && c.age >= 4 && (!c.pregnant || !!allowPreg); }
+function urgent(c) { return c.sex === "F" && !c.fixed && !c.pregnant && c.age >= 4 && c.age >= c.matureAt; }
+function costOf(c, L) { return !L.money ? 1 : c.pregnant ? L.costP : c.sex === "F" ? L.costF : L.costM; }
+function foodOf(n, L) { return L.money ? Math.ceil(n / L.foodPer) : 0; }
+
+function step(cats, makeKitten) {
+  const born = [], preg = [], babies = [];
+  cats.forEach(c => {
+    if (c.sex !== "F" || c.fixed) return;
+    if (c.pregnant) {
+      c.pregnant = false;
+      for (let i = 0; i < 4; i++) babies.push(makeKitten(i < 2 ? "F" : "M", c, i));
+      born.push(c);
+    } else if (c.age >= c.matureAt) {
+      c.pregnant = true; preg.push(c);
+    }
+  });
+  cats.forEach(c => c.age += 2);
+  babies.forEach(b => cats.push(b));
+  return { born, preg, babies };
+}
+
+/* which turns the surgery car comes (turn 0: Hana is pregnant, nothing to pick) */
+function makeCarPlan(level, rng) {
+  const L = LEVELS[level];
+  const plan = Array(TURNS).fill(true);
+  const pool = [3, 4, 5, 6, 7, 8, 9, 10];
+  for (let i = 0; i < L.rest; i++) { const k = Math.floor(rng() * pool.length); plan[pool[k]] = false; pool.splice(k, 1); }
+  plan[0] = false;
+  return plan;
+}
+/* money in and out at the start of a turn; the wallet never goes below 0 */
+function payday(wallet, n, L) { const food = foodOf(n, L); return { income: L.income || 0, food, wallet: Math.max(0, wallet + (L.income || 0) - food) }; }
+/* budget the player can spend this turn: money levels -> wallet, easy -> number of slots */
+function budget(wallet, L, carHere) { return !carHere ? 0 : L.money ? wallet : L.cap; }
+
+function arrivalCat(a, mk) {
+  const c = mk(a.sex, a.age, "out");
+  c.pregnant = !!a.pregnant;
+  if (a.early) c.matureAt = 4;
+  return c;
+}
+
+function greedyPick(cats, bud, L, allowPreg) {
+  const pr = c => (c.pregnant ? 300 : 0) + (urgent(c) ? 200 : 0) + c.age;
+  const cand = cats.filter(c => c.sex === "F" && canFix(c, allowPreg)).sort((a, b) => pr(b) - pr(a));
+  const out = []; let left = bud;
+  cand.forEach(c => { const k = costOf(c, L); if (k <= left) { out.push(c); left -= k; } });
+  return out;
+}
+function malesPick(cats, bud, L) {
+  const out = []; let left = bud;
+  cats.filter(c => c.sex === "M" && canFix(c, false)).forEach(c => { const k = costOf(c, L); if (k <= left) { out.push(c); left -= k; } });
+  return out;
+}
+
+/* policy: "none" | "mom" | "males" | "greedy" */
+function simulate(level, policy, carPlan, allowPreg) {
+  const L = LEVELS[level];
+  let id = 0, wallet = 0;
+  const mk = (sex, age, fam) => ({ id: ++id, sex, age, fixed: false, pregnant: false, matureAt: 6, fam });
+  const cats = [mk("F", 12, "hana")];
+  cats[0].pregnant = true;
+  for (let t = 0; t < TURNS; t++) {
+    wallet = payday(wallet, cats.length, L).wallet;
+    const bud = budget(wallet, L, carPlan[t]);
+    let pick = [];
+    if (policy === "mom" && carPlan[t] && canFix(cats[0], false)) pick = [cats[0]];
+    if (policy === "greedy") pick = greedyPick(cats, bud, L, allowPreg);
+    if (policy === "males") pick = malesPick(cats, bud, L);
+    pick.forEach(c => { if (L.money) wallet -= costOf(c, L); c.fixed = true; c.pregnant = false; });
+    step(cats, (sex, m, i) => { const k = mk(sex, 0, m.fam); if (L.earlyFirstKitten && i === 0) k.matureAt = 4; return k; });
+    (L.arrivals[t + 1] || []).forEach(a => cats.push(arrivalCat(a, mk)));
+  }
+  return cats.length;
+}
+
+if (typeof module !== "undefined") module.exports = { TURNS, LEVELS, mulberry32, canFix, urgent, costOf, foodOf, step, makeCarPlan, payday, budget, arrivalCat, greedyPick, malesPick, simulate };
+
+(function () {
+  const VERSION = "v4.4-2026-12-22";
+  const PIN = "0222";
+  const KEY_REC = "nekoStopRecords_v1", KEY_RM = "nekoStopResearch", KEY_DEV = "nekoStopDevice", KEY_SEQ = "nekoStopSeq", KEY_PREG = "nekoStopAllowPreg";
+  const COATS = ["orange", "black", "tux", "grey", "calico", "white"];
+  const COAT_JA = { orange: "ちゃとら", black: "くろ", tux: "はちわれ", grey: "はいいろ", calico: "みけ", white: "しろ" };
+  const NAMES = ["ハナ", "モモ", "ソラ", "キキ", "ミミ", "レオ", "コテツ", "ユズ", "ルル", "トラ", "ナナ", "ポン", "チャチャ", "クウ", "ココ", "マル", "サクラ", "ジジ", "ノア", "ベル"];
+  const AGES = [["k", "未就学（幼稚園・保育園など）"], ["e12", "小学1・2年"], ["e34", "小学3・4年"], ["e56", "小学5・6年"], ["j", "中学生"], ["h", "高校生"], ["a", "18〜64歳"], ["s", "65歳以上"], ["na", "答えない"]];
+  const FUN = [["3", "😄", "たのしかった"], ["2", "🙂", "ふつう"], ["1", "😟", "たのしく なかった"]];
+  const PREV = [["yes", "◯", "ある"], ["no", "×", "ない"], ["dk", "？", "おぼえて いない"]];
+
+  /* ---------- storage (fails soft) ---------- */
+  let memStore = {};
+  const store = {
+    ok: (() => { try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); return true; } catch (e) { return false; } })(),
+    get(k, d) { try { const v = this.ok ? localStorage.getItem(k) : memStore[k]; return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { const s = JSON.stringify(v); try { if (this.ok) localStorage.setItem(k, s); else memStore[k] = s; } catch (e) { memStore[k] = s; } }
+  };
+
+  /* ---------- app state ---------- */
+  let V = { screen: "title", research: store.get(KEY_RM, false), allowPreg: store.get(KEY_PREG, false), session: null, quiz: null, staffOpen: false, consentStep: 0, tutorialDone: false };
+  let S = null, uid = 0, rng = mulberry32(Date.now() & 0xffffffff), bannerTimer = null, pendingPreg = null;
+  const $ = id => document.getElementById(id);
+  const coinIcon = (cls) => `<svg class="${cls || ""}" viewBox="0 0 20 20" aria-hidden="true"><use href="#coin"/></svg>`;
+
+  /* ---------- quiz ---------- */
+  const DK = { key: "x", label: "わからない", img: () => `<span class="big">？</span>` };
+  const QUIZ = [
+    { id: "q1", text: "ねこは うまれて どのくらいで おかあさんに なれる？", correct: "a",
+      img: () => catSVG({ id: "qa", coat: "calico", sex: "F", age: 2 }),
+      opts: [{ key: "a", label: "はんとし くらい", img: () => `<span class="big">6かげつ</span>` }, { key: "b", label: "1ねん くらい", img: () => `<span class="big">1ねん</span>` }, { key: "c", label: "3ねん くらい", img: () => `<span class="big">3ねん</span>` }],
+      why: "はやい こは うまれて 4〜6かげつで おかあさんに なれるよ．" },
+    { id: "q2", text: "どの ねこを さきに しゅじゅつ すると，ねこが ふえにくい？", correct: "a", img: null,
+      opts: [{ key: "a", label: "おんなのこ", img: () => catSVG({ id: "qb", coat: "orange", sex: "F" }) }, { key: "b", label: "おとこのこ", img: () => catSVG({ id: "qc", coat: "grey", sex: "M" }) }, { key: "c", label: "どちらでも おなじ", img: () => `<svg viewBox="0 0 76 62">${catInner({ id: "qd", coat: "orange", sex: "F" }, "translate(0 10) scale(.6)")}${catInner({ id: "qe", coat: "grey", sex: "M" }, "translate(38 10) scale(.6)")}</svg>` }],
+      why: "あかちゃんを うむのは おんなのこ．おんなのこを はやめに しゅじゅつ すると ふえにくいよ．" },
+    { id: "q3", text: "みみが さくらの はなびらの かたちの ねこは，どんな ねこ？", correct: "a",
+      img: () => catSVG({ id: "qf", coat: "white", sex: "F", fixed: true }),
+      opts: [{ key: "a", label: "しゅじゅつ した ねこ", img: () => `<svg viewBox="0 0 20 20" style="width:44px;height:44px"><use href="#petal"/></svg>` }, { key: "b", label: "まいごの ねこ", img: () => `<span class="big">🏠</span>` }, { key: "c", label: "けがを した ねこ", img: () => `<span class="big">🩹</span>` }],
+      why: "さくらみみは，しゅじゅつ した しるし．まちで みつけたら，しゅじゅつ ずみの ねこだよ．" },
+    { id: "q4", text: "しゅじゅつ しないと，おなかに あかちゃんが いる ねこ 1ぴきは，2ねんで なんびきくらいに なる？", correct: "c", img: null,
+      opts: [{ key: "a", label: "5ひき くらい", img: () => dotsSVG(5) }, { key: "b", label: "20ぴき くらい", img: () => dotsSVG(20) }, { key: "c", label: "100ぴき いじょう", img: () => dotsSVG(100) }],
+      why: "このゲームでは，だれも しゅじゅつ しないと 2ねんで 100ぴきを こえたね．" },
+    { id: "q5", text: "おとこのこの ねこ だけ しゅじゅつ すると，ねこは どうなる？", correct: "b",
+      img: () => catSVG({ id: "qg", coat: "grey", sex: "M", fixed: true }),
+      opts: [{ key: "a", label: "ふえなく なる", img: () => `<span class="big">→</span>` }, { key: "b", label: "やっぱり ふえる", img: () => `<span class="big">↗</span>` }, { key: "c", label: "へって いく", img: () => `<span class="big">↘</span>` }],
+      why: "あかちゃんを うむのは おんなのこ．そとには ほかの おとこのこも いるから，おとこのこ だけでは ふえるのを とめられないよ．" }
+  ];
+  function dotsSVG(n) {
+    const cols = n <= 20 ? 5 : 12, r = n <= 5 ? 5 : n <= 20 ? 4 : 2, gap = n <= 20 ? 13 : 6;
+    let s = ""; for (let i = 0; i < n; i++) { const x = 8 + (i % cols) * gap, y = 8 + Math.floor(i / cols) * gap; s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#e8527c"/>`; }
+    return `<svg viewBox="0 0 76 62" aria-hidden="true">${s}</svg>`;
+  }
+
+  /* ---------- records ---------- */
+  function records() { return store.get(KEY_REC, []); }
+  function saveSession() {
+    if (!V.session) return;
+    const all = records(); const i = all.findIndex(r => r.id === V.session.id);
+    if (i >= 0) all[i] = V.session; else all.push(V.session);
+    store.set(KEY_REC, all);
+  }
+  function newSession(age, pid) {
+    const seq = store.get(KEY_SEQ, 0) + 1; store.set(KEY_SEQ, seq);
+    const dev = store.get(KEY_DEV, "") || "dev";
+    V.session = { id: `${dev}-${String(seq).padStart(3, "0")}`, device: dev, version: VERSION, started: new Date().toISOString(), ended: null, completed: false, pid: pid || "", age, allowPreg: V.allowPreg, pre: {}, post: {}, fun: "", prev: "", plays: [] };
+    saveSession();
+  }
+  function endSession(completed) {
+    if (!V.session) return;
+    V.session.ended = new Date().toISOString(); V.session.completed = completed;
+    saveSession(); V.session = null;
+  }
+  const recording = () => !!V.session;
+  function score(ans) { return QUIZ.filter(q => ans[q.id] === q.correct).length; }
+  function toCSV() {
+    const head = ["id", "pid", "device", "version", "started", "ended", "completed", "age", "played_before", "preg_option", ...QUIZ.map(q => "pre_" + q.id), "pre_score", ...QUIZ.map(q => "post_" + q.id), "post_score", "fun", "plays", "levels", "finals", "stars", "picks", "picks_female", "picks_male", "picks_pregnant", "food_total", "detail_json"];
+    const esc = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const sum = (r, k) => r.plays.reduce((a, p) => a + (p[k] || 0), 0);
+    const rows = records().map(r => [r.id, r.pid || "", r.device, r.version, r.started, r.ended, r.completed ? 1 : 0, r.age, r.prev || "", r.allowPreg ? 1 : 0,
+      ...QUIZ.map(q => r.pre[q.id] || ""), Object.keys(r.pre).length ? score(r.pre) : "",
+      ...QUIZ.map(q => r.post[q.id] || ""), Object.keys(r.post).length ? score(r.post) : "", r.fun || "",
+      r.plays.length, r.plays.map(p => p.level).join("|"), r.plays.map(p => p.final ?? "").join("|"), r.plays.map(p => p.stars ?? "").join("|"),
+      sum(r, "picks"), sum(r, "picksF"), sum(r, "picksM"), sum(r, "picksP"), sum(r, "foodTotal"), JSON.stringify(r.plays)].map(esc).join(","));
+    return [head.join(","), ...rows].join("\n");
+  }
+
+  /* ---------- game ---------- */
+  function mk(sex, age, fam, coat, name, gen) {
+    return { id: ++uid, sex, age, coat: coat || COATS[Math.floor(rng() * COATS.length)], name: name || null, fixed: false, pregnant: false, gen: gen || 1, fam: fam || "hana", matureAt: 6 };
+  }
+  function giveName(c) { if (S.nameIdx < NAMES.length) c.name = NAMES[S.nameIdx++]; return c; }
+  function newGame(level) {
+    uid = 0;
+    rng = mulberry32((Date.now() ^ Math.floor(Math.random() * 1e9)) & 0xffffffff);
+    const plan = makeCarPlan(level, rng);
+    const ap = V.allowPreg;
+    const Lv = LEVELS[level];
+    const pd = payday(0, 1, Lv);
+    S = { level, allowPreg: ap, turn: 0, cats: [mk("F", 12, "hana", "calico", "ハナ", 1)], chips: [], selected: [], over: false, nameIdx: 1, newIds: [], escIds: [], tip: "", flash: "", tipsShown: {},
+      plan, wallet: pd.wallet, lastPay: pd, foodTotal: pd.food, arrived: 0, escaped: 0, fixedTotal: 0, picksF: 0, picksM: 0,
+      coach: !V.tutorialDone,
+      ideal: simulate(level, "greedy", plan, ap), none: simulate(level, "none", plan), mom: simulate(level, "mom", plan), males: simulate(level, "males", plan) };
+    S.none = Math.max(S.none, S.ideal);
+    S.cats[0].pregnant = true;
+    S.t3 = S.ideal + 2;
+    S.t2 = S.ideal + Math.max(4, Math.round((S.none - S.ideal) * 0.2));
+    if (recording()) { V.session.plays.push({ level, allowPreg: ap, tutorial: S.coach, started: new Date().toISOString(), car: plan.map(x => x ? 1 : 0).join(""), turns: [], foodTotal: 0, picks: 0, picksF: 0, picksM: 0, picksP: 0, pregDeclined: 0, poorTaps: 0, firstFemaleTurn: null, final: null, stars: null, ideal: S.ideal, none: S.none }); saveSession(); }
+    showBanner();
+  }
+  const L = () => LEVELS[S.level];
+  const play = () => recording() ? V.session.plays[V.session.plays.length - 1] : null;
+  const fixable = c => !S.over && canFix(c, S.allowPreg);
+  const money = () => !!L().money;
+  const carHere = () => !S.over && S.plan[S.turn];
+  const spent = () => S.selected.reduce((a, id) => a + costOf(S.cats.find(c => c.id === id), L()), 0);
+  const left = () => budget(S.wallet, L(), carHere()) - spent();
+
+  function catInner(c, transform) {
+    const base = { orange: "#f0a24a", black: "#2b2b2b", tux: "#2b2b2b", grey: "#9aa3ab", calico: "#fbf6ec", white: "#fbf6ec" }[c.coat];
+    const eye = c.coat === "black" || c.coat === "tux" ? "#f2d14b" : "#2f3a2c";
+    let extra = "";
+    if (c.coat === "orange") extra = `<path d="M26 14q6 4 12 0M24 20q8 4 16 0" stroke="#c9742a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    if (c.coat === "tux") extra = `<path d="M32 18 L22 46 Q32 52 42 46 Z" fill="#fbf6ec"/>`;
+    if (c.coat === "calico") extra = `<path d="M12 16 Q20 10 28 18 Q24 28 14 28 Z" fill="#f0a24a"/><path d="M40 12 Q52 12 54 26 Q46 26 40 20 Z" fill="#2b2b2b"/>`;
+    if (c.coat === "white") extra = `<ellipse cx="44" cy="20" rx="7" ry="5" fill="#d9d4ca"/>`;
+    const cutL = c.fixed && c.sex === "M", cutR = c.fixed && c.sex === "F";
+    const acc = c.sex === "F" ? `<use href="#ribbon" x="0" y="0" width="24" height="17"/>` : `<use href="#tie" x="21" y="43" width="22" height="13"/>`;
+    return `<g transform="${transform || ""}">
+      <path d="${cutL ? "M10 22 L12 12 L17 14.2 L21 8 L28 14 Z" : "M10 22 L14 2 L28 14 Z"}" fill="${base}" stroke="#23331f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="${cutR ? "M54 22 L52 12 L47 14.2 L43 8 L36 14 Z" : "M54 22 L50 2 L36 14 Z"}" fill="${base}" stroke="#23331f" stroke-width="2" stroke-linejoin="round"/>
+      <ellipse cx="32" cy="30" rx="24" ry="20" fill="${base}" stroke="#23331f" stroke-width="2"/>
+      <clipPath id="h${c.id}"><ellipse cx="32" cy="30" rx="23" ry="19"/></clipPath>
+      <g clip-path="url(#h${c.id})">${extra}</g>
+      <ellipse cx="23" cy="29" rx="3.2" ry="4" fill="${eye}"/><ellipse cx="41" cy="29" rx="3.2" ry="4" fill="${eye}"/>
+      <path d="M30 35 h4 l-2 2.4 z" fill="#e8527c"/>
+      <path d="M32 37.5 q-3 3 -6 1 M32 37.5 q3 3 6 1" stroke="#23331f" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      ${acc}${cutL ? `<use href="#petal" x="0" y="0" width="12" height="12"/>` : ""}${cutR ? `<use href="#petal" x="52" y="0" width="12" height="12"/>` : ""}
+    </g>`;
+  }
+  function catSVG(c) { return `<svg viewBox="0 0 64 56" aria-hidden="true">${catInner(c)}</svg>`; }
+
+  /* ---------- banner at the start of each turn ---------- */
+  function showBanner() {
+    const b = $("banner"), box = $("bbox");
+    const here = carHere(), pd = S.lastPay;
+    const car = here ? `<svg class="vanbig" aria-hidden="true"><use href="#van"/></svg><span class="bm">しゅじゅつカーが きた！</span>` : `<span class="bm">しゅじゅつカーは おやすみ</span>`;
+    const flow = money() ? `<span class="flow"><span class="fin">おさいふ +${pd.income}</span><span class="fout">ごはん代 −${pd.food}</span></span><span class="bm" style="font-size:1.4rem">つかえる おかね <b>${S.wallet}まい</b>${here ? "" : "（ちょきん）"}</span>`
+      : here ? `<span class="bm" style="font-size:1.4rem"><b>2ひき</b> えらべるよ</span>` : "";
+    box.innerHTML = S.turn === 0
+      ? `<span class="bt">もくひょう</span><span class="bm">2ねんごに ねこを<br><b>${S.t3}ひき いか</b>に しよう！</span><span style="font-size:1.6rem;color:var(--van)">★★★</span>${money() ? `<span class="tapnote">2かげつごとに おさいふに おかねが はいって，ねこの ごはん代が ひかれるよ</span>` : ""}<span class="tapnote">タップで はじめる</span>`
+      : `<span class="bt">${S.turn * 2}かげつめ</span>${car}${flow}`;
+    b.hidden = false;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(hideBanner, S.turn === 0 ? 4500 : money() ? 2400 : 1500);
+  }
+  function hideBanner() { clearTimeout(bannerTimer); $("banner").hidden = true; }
+  $("banner").onclick = hideBanner;
+
+  /* ---------- rendering ---------- */
+  function show(screen) {
+    V.screen = screen;
+    ["title", "consent", "prev", "quiz", "fun", "review", "select", "game", "staff"].forEach(s => $("s-" + s).hidden = s !== screen);
+    if (screen !== "game") hideBanner();
+  }
+  function render() {
+    show(V.screen);
+    $("rbadge").hidden = !V.research;
+    $("menu-top").hidden = V.screen !== "game" && V.screen !== "select";
+    if (V.screen === "title") renderTitle();
+    if (V.screen === "consent") renderConsent();
+    if (V.screen === "quiz") renderQuiz();
+    if (V.screen === "fun") renderFun();
+    if (V.screen === "prev") renderPrev();
+    if (V.screen === "review") renderReview();
+    if (V.screen === "game") renderGame();
+    if (V.screen === "staff") renderStaff();
+    snap();
+  }
+  function renderTitle() {
+    $("hero-cats").innerHTML = [{ id: "t1", coat: "calico", sex: "F" }, { id: "t2", coat: "orange", sex: "M", fixed: true }, { id: "t3", coat: "tux", sex: "F", fixed: true }].map(catSVG).join("");
+  }
+  function renderConsent() {
+    $("age-box").hidden = V.consentStep !== 1;
+    $("ages").innerHTML = AGES.map(([k, l]) => `<button class="btn" type="button" data-age="${k}">${l}</button>`).join("");
+    document.querySelectorAll("[data-age]").forEach(b => b.onclick = () => {
+      const pid = ($("pid").value || "").trim().replace(/[^0-9A-Za-z\-]/g, "");
+      const pm = $("pid-msg");
+      if (!pid) { pm.textContent = "参加番号を入れてください．"; $("pid").focus(); return; }
+      if (records().some(r => r.pid === pid) && pm.dataset.dup !== pid) { pm.dataset.dup = pid; pm.textContent = `参加番号 ${pid} は，この端末にすでに記録があります．このまま続けるときは，もう一度年齢区分を押してください．`; return; }
+      pm.textContent = ""; pm.dataset.dup = "";
+      newSession(b.dataset.age, pid);
+      V.quiz = { phase: "pre", i: 0 };
+      V.screen = "prev"; render(); window.scrollTo({ top: 0 });
+    });
+  }
+  function renderQuiz() {
+    const q = QUIZ[V.quiz.i];
+    $("qtag").textContent = V.quiz.phase === "pre" ? "あそぶ まえの クイズ" : "あそんだ あとの クイズ";
+    $("qdots").innerHTML = QUIZ.map((_, i) => `<span class="${i <= V.quiz.i ? "on" : ""}"></span>`).join("");
+    $("qtext").textContent = `${V.quiz.i + 1}．${q.text}`;
+    $("qimg").innerHTML = q.img ? q.img() : "";
+    $("qimg").hidden = !q.img;
+    $("opts").innerHTML = [...q.opts, DK].map(o => `<button class="opt ${o.key === "x" ? "dk" : ""}" type="button" data-k="${o.key}">${o.img()}<span>${o.label}</span></button>`).join("");
+    document.querySelectorAll(".opt").forEach(b => b.onclick = () => answer(b.dataset.k));
+  }
+  function answer(k) {
+    const q = QUIZ[V.quiz.i];
+    if (V.session) { V.session[V.quiz.phase][q.id] = k; saveSession(); }
+    if (V.quiz.i < QUIZ.length - 1) { V.quiz.i++; render(); return; }
+    V.screen = V.quiz.phase === "pre" ? "select" : "fun";
+    render(); window.scrollTo({ top: 0 });
+  }
+  function renderPrev() {
+    $("prev-opts").innerHTML = PREV.map(([k, f, l]) => `<button class="opt" type="button" data-prev="${k}"><span class="big">${f}</span><span>${l}</span></button>`).join("");
+    document.querySelectorAll("[data-prev]").forEach(b => b.onclick = () => {
+      if (V.session) { V.session.prev = b.dataset.prev; saveSession(); }
+      V.screen = "quiz"; render(); window.scrollTo({ top: 0 });
+    });
+  }
+  function renderFun() {
+    $("fun-opts").innerHTML = FUN.map(([k, f, l]) => `<button class="opt" type="button" data-fun="${k}"><span class="big">${f}</span><span>${l}</span></button>`).join("");
+    document.querySelectorAll("[data-fun]").forEach(b => b.onclick = () => {
+      if (V.session) { V.session.fun = b.dataset.fun; saveSession(); }
+      V.screen = "review"; render(); window.scrollTo({ top: 0 });
+    });
+  }
+  function renderReview() {
+    const s = V.session || { pre: {}, post: {} };
+    $("scorebox").innerHTML = `せいかい：まえ <b>${score(s.pre)}</b>もん → あと <b>${score(s.post)}</b>もん`;
+    $("rev").innerHTML = QUIZ.map(q => {
+      const ok = s.post[q.id] === q.correct;
+      const right = q.opts.find(o => o.key === q.correct).label;
+      return `<div class="revrow"><span class="mark ${ok ? "ok" : "ng"}">${ok ? "◯" : "△"}</span><div>
+        <div class="q">${q.text}</div><div class="a">こたえ：${right}</div><div class="why">${q.why}</div></div></div>`;
+    }).join("");
+  }
+
+  function coachStep() {
+    if (!S.coach || S.over) return null;
+    const hana = S.cats[0];
+    if (S.turn === 0) return { text: "ハナは おなかに あかちゃんが いるよ．「つぎへ」を おしてね", target: "#next" };
+    if (S.turn === 1) return S.selected.length ? { text: "「しゅじゅつ して つぎへ」を おしてね", target: "#next" } : { text: money() ? "おさいふの おかねで しゅじゅつ できるよ．ハナを タップしてね" : "ハナを タップして しゅじゅつ しよう", target: `.cat[data-id="${hana.id}"]` };
+    if (S.turn === 2) return { text: "こねこは 4かげつに なったら しゅじゅつ できるよ．「つぎへ」を おしてね", target: "#next" };
+    if (S.turn === 3) return { text: money() ? "ねこの したの コインが ねだん．ねこが ふえると ごはん代も ふえるよ" : "きいろい わくの ねこから 2ひき えらべるよ", target: "#capline" };
+    return null;
+  }
+
+  function renderGame() {
+    const n = S.cats.length;
+    $("month").textContent = S.over ? "2ねん たちました" : `${S.turn * 2}かげつめ`;
+    $("lvbadge").textContent = L().label;
+    $("count").textContent = n;
+    $("timeline").innerHTML = Array.from({ length: TURNS + 1 }, (_, i) => `<div class="tick ${i < S.turn ? "done" : ""} ${i === S.turn ? "now" : ""}"></div>`).join("");
+
+    /* goal meter */
+    const max = Math.max(S.t2 * 2, n + 2);
+    const w3 = S.t3 / max * 100, w2 = (S.t2 - S.t3) / max * 100, w1 = 100 - w3 - w2;
+    $("meter").hidden = S.over;
+    $("meter").innerHTML = `<span class="goal">もくひょう ★★★ ${S.t3}ひき いか</span>
+      <div class="strip" aria-hidden="true"><span class="z z3" style="width:${w3}%">★★★</span><span class="z z2" style="width:${w2}%">★★</span><span class="z z1" style="width:${w1}%">★</span>
+      <span class="mark" style="left:${Math.min(99, n / max * 100)}%"></span></div>`;
+
+    const anyFixable = S.cats.some(fixable);
+    const here = carHere();
+    $("story").textContent = S.over ? "2ねん たったよ．けっかを みてみよう！"
+      : S.turn === 0 ? "ハナの おなかに あかちゃんが いるよ．"
+      : !here ? "しゅじゅつカーは おやすみ．"
+      : !anyFixable ? "いまは しゅじゅつ できる ねこが いないよ．"
+      : money() && S.wallet < L().costM ? "おかねが たりないよ．ちょきん しよう．"
+      : money() ? "おさいふの おかねで しゅじゅつ する ねこを えらんでね！"
+      : "きいろい わくの ねこを えらんでね！";
+
+    $("legendrow").hidden = S.over;
+    $("legendrow").innerHTML =
+      `<span class="lg"><svg aria-hidden="true"><use href="#ribbon"/></svg>おんなのこ</span>` +
+      `<span class="lg"><svg aria-hidden="true"><use href="#tie"/></svg>おとこのこ</span>` +
+      `<span class="lg"><span class="box"></span>えらべる</span>` +
+      (money() ? `<span class="lg">${coinIcon("coin")}ねだん</span>` : "") +
+      `<span class="lg"><svg viewBox="0 0 20 20" style="width:18px;height:18px" aria-hidden="true"><use href="#petal"/></svg>しゅじゅつ ずみ</span>` +
+      `<span class="lg"><span class="badge b-baby">♥</span>あかちゃん</span>` +
+      (L().showUrgent ? `<span class="lg"><span class="badge b-soon" style="animation:none">！</span>もうすぐ ママ</span>` : "");
+
+    /* wallet (money levels) or seats (easy) */
+    const lf = left();
+    if (S.over) $("capline").innerHTML = "";
+    else if (money()) {
+      const SHOWMAX = 16;
+      const icons = Array.from({ length: Math.min(S.wallet, SHOWMAX) }, (_, i) => coinIcon(i < lf ? "" : "used")).join("") + (S.wallet > SHOWMAX ? `<span>…</span>` : "");
+      $("capline").innerHTML = S.wallet === 0 ? `<span class="off">おさいふが からっぽ（ごはん代 −${S.lastPay.food}）</span>`
+        : `<span class="wallet"><span>${here ? "つかえる おかね" : "ちょきん"}</span><span class="coins">${icons}</span><span class="num">${here ? lf : S.wallet}まい</span><span class="foodnote">ごはん代 −${S.lastPay.food}</span></span>`;
+    } else {
+      const cap = budget(0, L(), here);
+      const seats = Array.from({ length: cap }, (_, i) => `<span class="seat ${i < S.selected.length ? "on" : ""}">${i < S.selected.length ? "✓" : ""}</span>`).join("");
+      $("capline").innerHTML = S.turn === 0 ? `<span class="off">しゅじゅつカーは つぎから</span>` : !here ? `<span class="off">しゅじゅつカーは おやすみ</span>` : !anyFixable ? `<span class="off">えらべる ねこが いないよ</span>` : `えらべる <span class="seats">${seats}</span>`;
+    }
+
+    const LIMIT = 90;
+    $("cats").innerHTML = S.cats.slice(0, LIMIT).map(c => {
+      const sex = c.sex === "F" ? "おんなのこ" : "おとこのこ";
+      const fx = fixable(c);
+      const sel = S.selected.includes(c.id);
+      const k = costOf(c, L());
+      const afford = sel || k <= lf;
+      const can = fx && afford && here;
+      const poor = fx && !afford && here && money();
+      const urg = !S.over && L().showUrgent && urgent(c);
+      let badge = "";
+      if (c.pregnant) badge = `<span class="badge b-baby" aria-hidden="true">♥</span>`;
+      else if (urg) badge = `<span class="badge b-soon" aria-hidden="true">！</span>`;
+      const label = `${c.name ? c.name + "・" : ""}${COAT_JA[c.coat]}の ${sex}，${c.age}かげつ${c.fixed ? "，しゅじゅつずみ" : c.pregnant ? "，おなかに あかちゃん" : urg ? "，もうすぐ おかあさん" : c.age < 4 ? "，まだ ちいさい" : ""}${fx && here && money() ? `，ねだん コイン${k}まい${poor ? "，おかねが たりない" : ""}` : ""}`;
+      const cls = ["cat", can ? "can" : "", poor ? "poor" : "", c.fixed ? "done" : "", c.age < 4 ? "kitten" : "", S.newIds.includes(c.id) ? "new" : "", S.escIds.includes(c.id) ? "escaped" : "", urg ? "urgent" : ""].join(" ");
+      const cost = fx && here && money() ? `<span class="cost" aria-hidden="true">${Array.from({ length: k }, () => coinIcon()).join("")}</span>` : "";
+      return `<button class="${cls}" type="button" data-id="${c.id}" aria-pressed="${sel}" ${fx && here ? "" : "disabled"} aria-label="${label}">${badge}${catSVG(c)}<span class="lab">${c.name ? c.name + "<br>" : ""}${c.age}か月</span>${cost}</button>`;
+    }).join("") + (S.cats.length > LIMIT ? `<span class="more">ほか ${S.cats.length - LIMIT}ひき…</span>` : "");
+    document.querySelectorAll(".cat[data-id]").forEach(b => b.onclick = () => tapCat(+b.dataset.id));
+
+    $("next-label").textContent = S.selected.length ? "しゅじゅつ して つぎへ" : "つぎへ";
+    $("bar").hidden = S.over;
+    $("chips").innerHTML = S.chips.map(ch => `<span class="chip ${ch.cls}">${ch.t}</span>`).join("");
+    $("chips").hidden = !S.chips.length;
+
+    /* tip / coach */
+    const co = coachStep();
+    const tipText = co ? co.text : S.flash || S.tip;
+    const tip = $("tip");
+    tip.hidden = !tipText || S.over;
+    tip.className = "tip" + (co ? " coachtip" : "");
+    tip.innerHTML = tipText ? `${catSVG({ id: "tipcat", coat: "calico", sex: "F" })}<span>${tipText}</span>` : "";
+    document.querySelectorAll(".coach").forEach(e => e.classList.remove("coach"));
+    if (co) { const t = document.querySelector(co.target); if (t) t.classList.add("coach"); }
+
+    $("end").hidden = !S.over;
+    $("finish").textContent = recording() ? "おわる（クイズへ）" : "おわる";
+    if (S.over) renderEnd();
+  }
+
+  function tapCat(id) {
+    const c = S.cats.find(x => x.id === id);
+    S.newIds = []; S.escIds = []; S.flash = "";
+    if (S.selected.includes(id)) { S.selected = S.selected.filter(x => x !== id); render(); return; }
+    if (!fixable(c) || !carHere()) return;
+    if (costOf(c, L()) > left()) {
+      if (!money()) { S.selected.shift(); S.selected.push(id); render(); return; }
+      S.flash = "おかねが たりないよ！";
+      const p = play(); if (p) { p.poorTaps++; saveSession(); }
+      render(); return;
+    }
+    if (c.pregnant) { pendingPreg = id; $("pregask").hidden = false; $("pg-no").focus(); return; }
+    S.selected.push(id); render();
+  }
+  $("pg-yes").onclick = () => { $("pregask").hidden = true; if (pendingPreg != null && costOf(S.cats.find(c => c.id === pendingPreg), L()) <= left()) S.selected.push(pendingPreg); pendingPreg = null; render(); };
+  $("pg-no").onclick = () => { $("pregask").hidden = true; const p = play(); if (p) { p.pregDeclined++; saveSession(); } pendingPreg = null; render(); };
+
+  function renderEnd() {
+    const n = S.cats.length;
+    const stars = n <= S.t3 ? 3 : n <= S.t2 ? 2 : 1;
+    $("stars").innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? "" : "off"}">★</span>`).join("");
+    $("end-title").textContent = stars === 3 ? "すごい！ ひろばを まもれたね" : stars === 2 ? "よく がんばったね！" : "ねこが いっぱいに なっちゃった";
+    renderBars(n);
+    $("facts").innerHTML = `<span class="fact">しゅじゅつ した ねこ <b>${S.fixedTotal}</b>ひき</span>` + (money() ? `<span class="fact">ねこの ごはん代 ぜんぶで <b>${S.foodTotal}</b>まい</span>` : "") + `<span class="fact">よその ねこ <b>${S.arrived}</b>ひき</span>`;
+    const maleHeavy = S.picksM > S.picksF;
+    const heavyMsg = money() ? "おとこのこは やすいけど，あかちゃんを うむのは おんなのこ！ おんなのこを さきに しゅじゅつ しよう．" : "あかちゃんを うむのは おんなのこ！ おんなのこを さきに しゅじゅつ しよう．";
+    $("end-msg").textContent = (stars === 3 ? "おんなのこを はやめに しゅじゅつ できたね！" : maleHeavy ? heavyMsg : "おんなのこを，おかあさんに なる まえに しゅじゅつ しよう！")
+      + (S.level === "hard" ? "（4かげつで おかあさんに なる こも いるよ）" : "");
+    renderTree();
+    const p = play();
+    if (p && p.final == null) { p.final = n; p.stars = stars; p.ended = new Date().toISOString(); saveSession(); }
+    if (S.coach) { S.coach = false; V.tutorialDone = true; }
+  }
+  function renderBars(n) {
+    const rows = [{ cls: "you", name: "きみ", v: n }, { cls: "mom", name: "ハナだけ しゅじゅつ", v: S.mom }, { cls: "none", name: "おとこのこだけ しゅじゅつ", v: S.males }, { cls: "none", name: "だれも しゅじゅつ しない", v: S.none }];
+    const max = Math.max(...rows.map(r => r.v));
+    const box = $("bars");
+    box.innerHTML = rows.map(r => `<div class="bar-row ${r.cls}"><span class="name">${r.name}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:0%" data-w="${Math.max(2, r.v / max * 100)}"></div><span class="bar-num" style="left:0">${r.v}ひき</span></div></div>`).join("");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      box.querySelectorAll(".bar-row").forEach(row => {
+        const fill = row.querySelector(".bar-fill"), num = row.querySelector(".bar-num");
+        const w = +fill.dataset.w; fill.style.width = w + "%";
+        num.style.left = w > 70 ? "auto" : `calc(${w}% + 4px)`;
+        if (w > 70) { num.style.right = "6px"; num.style.color = "#fff"; }
+      });
+    }));
+  }
+  const GEN_JA = ["", "ハナ", "こども", "まご", "ひまご", "やしゃご", "6だいめ", "7だいめ", "8だいめ"];
+  const DOT = { orange: "#f0a24a", black: "#2b2b2b", tux: "#2b2b2b", grey: "#9aa3ab", calico: "#e6c79a", white: "#d9d4ca" };
+  function dots(list) {
+    const SHOW = 40, fixed = list.filter(c => c.fixed).length;
+    return list.slice(0, SHOW).map(c => `<span class="dot ${c.fixed ? "fixed" : ""}" style="background:${DOT[c.coat]};color:${DOT[c.coat]}"></span>`).join("")
+      + (list.length > SHOW ? `<span class="gcount">…</span>` : "") + `<span class="gcount">${list.length}ひき${fixed ? `（しゅじゅつ ${fixed}）` : ""}</span>`;
+  }
+  function renderTree() {
+    const byGen = {}, others = [];
+    S.cats.forEach(c => c.fam === "hana" ? (byGen[c.gen] = byGen[c.gen] || []).push(c) : others.push(c));
+    $("tree").innerHTML = Object.keys(byGen).map(Number).sort((a, b) => a - b).map(g =>
+      `<div class="gen"><span class="glabel">${GEN_JA[g] || g + "だいめ"}</span><span class="gcats">${dots(byGen[g])}</span></div>`).join("")
+      + (others.length ? `<div class="gen"><span class="glabel">よその ねこ</span><span class="gcats">${dots(others)}</span></div>` : "");
+  }
+
+  function nextTurn() {
+    if (!S || S.over) return;
+    const chips = [];
+    const picked = S.cats.filter(c => S.selected.includes(c.id));
+    const p = play();
+    if (p) {
+      p.turns.push([S.turn, S.wallet, S.lastPay.income, S.lastPay.food, picked.map(c => `${c.sex}${c.age}${c.pregnant ? "P" : ""}${urgent(c) ? "!" : ""}`).join(" ")]);
+      p.picks += picked.length; p.picksF += picked.filter(c => c.sex === "F").length; p.picksM += picked.filter(c => c.sex === "M").length; p.picksP += picked.filter(c => c.pregnant).length;
+      if (p.firstFemaleTurn == null && picked.some(c => c.sex === "F")) p.firstFemaleTurn = S.turn;
+    }
+    S.picksF += picked.filter(c => c.sex === "F").length; S.picksM += picked.filter(c => c.sex === "M").length;
+    const ok = [], esc = [];
+    picked.forEach(c => (rng() < L().catchP ? ok : esc).push(c));
+    let paid = 0;
+    ok.forEach(c => { paid += money() ? costOf(c, L()) : 0; c.fixed = true; c.pregnant = false; });
+    S.wallet -= paid;
+    S.fixedTotal += ok.length; S.escaped += esc.length;
+    if (p) { const t = p.turns[p.turns.length - 1]; t.push(ok.length, esc.length); }
+    if (ok.length) chips.push({ cls: "fixed", t: money() ? `しゅじゅつ ${ok.length}（−${paid}まい）` : `しゅじゅつ ${ok.length}` });
+    if (esc.length) chips.push({ cls: "esc", t: money() ? `にげちゃった ${esc.length}（おかねは つかわなかったよ）` : `にげちゃった ${esc.length}` });
+
+    const r = step(S.cats, (sex, mother, i) => { const k = mk(sex, 0, mother.fam, null, null, mother.gen + 1); if (L().earlyFirstKitten && i === 0) k.matureAt = 4; return giveName(k); });
+    if (r.babies.length) chips.push({ cls: "born", t: `あかちゃん +${r.babies.length}` });
+    if (r.preg.length) chips.push({ cls: "preg", t: `♥ おなかに あかちゃん ${r.preg.length}` });
+    const arrivals = (L().arrivals[S.turn + 1] || []).map(a => { const c = arrivalCat(a, (sex, age) => mk(sex, age, "out")); c.fam = "out" + c.id; return giveName(c); });
+    arrivals.forEach(c => S.cats.push(c));
+    S.arrived += arrivals.length;
+    if (arrivals.length) chips.push({ cls: "arrive", t: `よその ねこ +${arrivals.length}` });
+    if (!chips.length) chips.push({ cls: "", t: "しずかな 2かげつ" });
+
+    const firstTimeMom = r.preg.some(c => c.name !== "ハナ");
+    const boysPicked = ok.some(c => c.sex === "M") && S.cats.some(c => c.sex === "F" && canFix(c, false));
+    const foodHigh = money() && foodOf(S.cats.length, L()) >= 4;
+    const earlyMom = S.level === "hard" && r.preg.some(c => c.matureAt === 4 && c.age <= 6);
+    const cand = [
+      [earlyMom, "early", "4かげつで ママに なった こが いる！"],
+      [boysPicked, "girls", money() ? "おとこのこは やすいけど，あかちゃんを うむのは おんなのこ！" : "あかちゃんを うむのは おんなのこ！"],
+      [foodHigh, "food", "ねこが ふえて，ごはん代が たいへん！"],
+      [firstTimeMom, "mom6", "6かげつで ママに なれるんだ！"],
+      [r.born.length && S.turn === 0, "hana", "ハナを しゅじゅつ できるよ！"],
+      [arrivals.some(c => c.sex === "F"), "arrive", "よその おんなのこにも ちゅうもく！"]
+    ].find(([cond, key]) => cond && !S.tipsShown[key]);
+    S.tip = cand ? cand[2] : "";
+    if (cand) S.tipsShown[cand[1]] = true;
+
+    S.newIds = r.babies.map(b => b.id).concat(arrivals.map(c => c.id));
+    S.escIds = esc.map(c => c.id);
+    S.selected = []; S.flash = ""; S.turn++; S.chips = chips;
+    if (S.turn >= TURNS) S.over = true;
+    else { const pd = payday(S.wallet, S.cats.length, L()); S.wallet = pd.wallet; S.lastPay = pd; S.foodTotal += pd.food; if (p) p.foodTotal += pd.food; }
+    if (S.turn >= 4 && S.coach) { S.coach = false; V.tutorialDone = true; }
+    if (p) saveSession();
+    render();
+    if (S.over) $("end").scrollIntoView({ behavior: "smooth", block: "start" });
+    else showBanner();
+  }
+
+  function renderStaff() {
+    $("pin-box").hidden = V.staffOpen; $("staff-box").hidden = !V.staffOpen;
+    if (!V.staffOpen) { setTimeout(() => $("pin").focus(), 50); return; }
+    $("rm-on").className = V.research ? "on" : ""; $("rm-off").className = V.research ? "" : "on";
+    $("pg-on").className = V.allowPreg ? "on" : ""; $("pg-off").className = V.allowPreg ? "" : "on";
+    $("device").value = store.get(KEY_DEV, "");
+    const all = records();
+    $("rec-count").textContent = `記録：${all.length}件（クイズまで終わった人 ${all.filter(r => r.completed).length}件）`;
+    $("storage-note").textContent = store.ok ? "この端末のブラウザに保存できています．" : "注意：この画面ではブラウザに保存できません（ページを閉じると記録が消えます）．別の開き方を検討してください．";
+  }
+
+  /* ---------- navigation ---------- */
+  function goTitle() { if (V.session) endSession(false); S = null; V.quiz = null; V.consentStep = 0; V.tutorialDone = false; V.screen = "title"; render(); window.scrollTo({ top: 0 }); }
+  $("start").onclick = () => { if (V.research) { V.consentStep = 0; V.screen = "consent"; $("pid").value = ""; $("pid-msg").textContent = ""; $("pid-msg").dataset.dup = ""; } else V.screen = "select"; render(); window.scrollTo({ top: 0 }); };
+  $("consent-yes").onclick = () => { V.consentStep = 1; render(); setTimeout(() => $("pid").focus(), 50); };
+  $("consent-no").onclick = () => { V.screen = "select"; render(); };
+  $("consent-back").onclick = goTitle;
+  document.querySelectorAll(".lv").forEach(b => b.onclick = () => { V.screen = "game"; newGame(b.dataset.level); render(); window.scrollTo({ top: 0 }); });
+  $("next").onclick = nextTurn;
+  $("again").onclick = () => { newGame(S.level); render(); window.scrollTo({ top: 0 }); };
+  $("tolevel").onclick = () => { V.screen = "select"; render(); window.scrollTo({ top: 0 }); };
+  $("finish").onclick = () => { if (recording()) { V.quiz = { phase: "post", i: 0 }; V.screen = "quiz"; render(); window.scrollTo({ top: 0 }); } else goTitle(); };
+  $("review-done").onclick = () => { endSession(true); goTitle(); };
+  const openMenu = () => { $("menu").hidden = false; $("m-close").focus(); };
+  $("menu-top").onclick = openMenu; $("menu-bar").onclick = openMenu;
+  $("m-close").onclick = () => $("menu").hidden = true;
+  $("m-level").onclick = () => { $("menu").hidden = true; V.screen = "select"; render(); window.scrollTo({ top: 0 }); };
+  $("m-next").onclick = () => { $("menu").hidden = true; goTitle(); };
+  $("to-staff").onclick = () => { V.staffOpen = false; $("pin").value = ""; $("pin-msg").textContent = ""; V.screen = "staff"; render(); };
+  $("pin-ok").onclick = () => { if ($("pin").value === PIN) { V.staffOpen = true; render(); } else $("pin-msg").textContent = "番号がちがいます．"; };
+  $("pin").onkeydown = e => { if (e.key === "Enter") $("pin-ok").click(); };
+  $("staff-back1").onclick = goTitle; $("staff-back2").onclick = () => { V.staffOpen = false; goTitle(); };
+  $("rm-on").onclick = () => { V.research = true; store.set(KEY_RM, true); render(); };
+  $("rm-off").onclick = () => { V.research = false; store.set(KEY_RM, false); render(); };
+  $("pg-on").onclick = () => { V.allowPreg = true; store.set(KEY_PREG, true); render(); };
+  $("pg-off").onclick = () => { V.allowPreg = false; store.set(KEY_PREG, false); render(); };
+  $("device-save").onclick = () => { store.set(KEY_DEV, $("device").value.trim().replace(/[^\w\-ぁ-んァ-ン一-龥]/g, "")); $("staff-msg").textContent = "端末の名前を保存しました．"; render(); };
+  $("copy-csv").onclick = async () => {
+    const csv = toCSV();
+    try { await navigator.clipboard.writeText(csv); $("staff-msg").textContent = "コピーしました．メモ帳やメールに貼り付けてください．"; }
+    catch (e) { $("csv-area").hidden = false; $("csv-area").value = csv; $("csv-area").select(); $("staff-msg").textContent = "自動でコピーできませんでした．下の枠の中を全部選んでコピーしてください．"; }
+  };
+  $("dl-csv").onclick = () => {
+    try {
+      const blob = new Blob(["\uFEFF" + toCSV()], { type: "text/csv" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = `neko-stop-records_${(store.get(KEY_DEV, "") || "dev")}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      $("staff-msg").textContent = "ダウンロードを始めました（できない場合は「記録をコピー」を使ってください）．";
+    } catch (e) { $("staff-msg").textContent = "ダウンロードできませんでした．「記録をコピー」を使ってください．"; }
+  };
+  $("show-csv").onclick = () => { const a = $("csv-area"); a.hidden = !a.hidden; a.value = toCSV(); };
+  $("del-pid-btn").onclick = () => {
+    const pid = ($("del-pid").value || "").trim();
+    if (!pid) return;
+    const all = records(), rest = all.filter(r => r.pid !== pid);
+    if (rest.length === all.length) { $("staff-msg").textContent = `参加番号 ${pid} の記録はありません．`; return; }
+    store.set(KEY_REC, rest); $("del-pid").value = "";
+    $("staff-msg").textContent = `参加番号 ${pid} の記録（${all.length - rest.length}件）を消しました．`; render();
+  };
+  let clearArmed = false;
+  $("clear").onclick = () => {
+    if (!clearArmed) { clearArmed = true; $("clear").textContent = "本当に消す（もう一度押す）"; setTimeout(() => { clearArmed = false; $("clear").textContent = "記録をすべて消す"; }, 4000); return; }
+    store.set(KEY_REC, []); clearArmed = false; $("clear").textContent = "記録をすべて消す"; $("staff-msg").textContent = "記録を消しました．"; render();
+  };
+
+  function snap() { try { window.claude?.hot?.snapshot?.(() => ({ S, uid, V: { ...V, staffOpen: false } })); } catch (e) {} }
+  function start(data) {
+    if (data && data.V && data.V.screen && (!data.S || data.S.lastPay)) {
+      V = { ...V, ...data.V, research: store.get(KEY_RM, false), allowPreg: store.get(KEY_PREG, false) };
+      S = data.S || null; uid = data.uid || 0;
+      if (V.screen === "game" && !S) V.screen = "title";
+      if (V.screen === "staff") V.screen = "title";
+      if (S) { S.newIds = []; S.escIds = []; }
+    }
+    render();
+  }
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>
